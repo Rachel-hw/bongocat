@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var panel: TapPanel!
     private let runner = TapRunner()
+    private let reminders = ReminderController()
+    private var assistant: AssistantPanel!
     private let permissionMonitor = PermissionMonitor()
     private var monitor: Any?
     private var statusItem: NSStatusItem!
@@ -15,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var receivedDown = 0
     private var receivedUp = 0
     private var observers: [NSObjectProtocol] = []
+    private var distributedObservers: [NSObjectProtocol] = []
     private var activity: NSObjectProtocol?
     private var terminationPending = false
 
@@ -22,12 +25,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         buildMenus()
         panel = TapPanel(settings: .load())
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 770),
+        assistant = AssistantPanel(controller: reminders)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 850),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Bongo Tap"
         window.delegate = self
         window.isReleasedWhenClosed = false
-        window.contentView = panel
+        window.contentView = MainContentView(manual: panel, assistant: assistant)
+        reminders.onUpdate = { [weak self] in
+            guard let self else { return }
+            self.assistant?.refresh()
+            self.statusItem.button?.title = self.reminders.hasReadyChest ? " •" : ""
+        }
         for (button, action) in [
             (panel.startButton, #selector(start)), (panel.pauseButton, #selector(togglePause)),
             (panel.stopButton, #selector(stop)), (panel.authorizeButton, #selector(authorize)),
@@ -51,12 +60,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.refresh()
             return nil
         }
-        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
-                     NSWorkspace.sessionDidResignActiveNotification] {
+        for (name, reason) in [(NSWorkspace.willSleepNotification, "sleep"),
+                               (NSWorkspace.screensDidSleepNotification, "screens"),
+                               (NSWorkspace.sessionDidResignActiveNotification, "session")] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.runner.pause("已暂停：电脑休眠、锁屏或会话不再活跃。")
+                self?.reminders.setSuspended(true, reason: reason)
             })
         }
+        for (name, reason) in [(NSWorkspace.didWakeNotification, "sleep"),
+                               (NSWorkspace.screensDidWakeNotification, "screens"),
+                               (NSWorkspace.sessionDidBecomeActiveNotification, "session")] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.reminders.setSuspended(false, reason: reason)
+            })
+        }
+        for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+            distributedObservers.append(DistributedNotificationCenter.default().addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+                if locked { self?.runner.pause("已暂停：电脑已锁屏。") }
+                self?.reminders.setSuspended(locked, reason: "lock")
+            })
+        }
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in self?.reminders.screensChanged() })
         uiTimer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.pollPermission()
             self?.runner.checkSafety()
@@ -66,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refresh()
         window.center()
         showWindow()
+        reminders.start()
     }
 
     private func buildMenus() {
@@ -91,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if action == #selector(togglePause) { menuPause = item }
             if action == #selector(stop) { menuStop = item }
         }
+        menu.addItem(.separator())
+        reminders.addMenuItems(to: menu)
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出 Bongo Tap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
@@ -195,6 +224,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
     func applicationDidBecomeActive(_ notification: Notification) { pollPermission(); refresh() }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return true
+    }
     private func pauseForFocus(_ reason: String) {
         if runner.settings.tapMode == .foreground { runner.pause(reason) }
     }
@@ -209,10 +242,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func applicationWillTerminate(_ notification: Notification) {
         runner.stop()
+        reminders.stop()
         uiTimer?.invalidate()
         if let monitor { NSEvent.removeMonitor(monitor) }
-        for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        for observer in observers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            NotificationCenter.default.removeObserver(observer)
+        }
+        for observer in distributedObservers { DistributedNotificationCenter.default().removeObserver(observer) }
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard reminders.keepsRunning else { return true }
+        let hide = { [weak self] in
+            self?.runner.stop("本轮已结束，宝箱提醒继续在菜单栏运行。")
+            sender.orderOut(nil)
+        }
+        if UserDefaults.standard.bool(forKey: "explainedReminderClose") { hide() }
+        else {
+            let alert = NSAlert()
+            alert.messageText = "宝箱提醒会继续在菜单栏等待"
+            alert.informativeText = "关闭窗口会结束当前敲击，并将 Bongo Tap 收起到菜单栏。要完全退出，请点击爪印菜单中的「退出 Bongo Tap」。"
+            alert.addButton(withTitle: "收起到菜单栏")
+            alert.addButton(withTitle: "取消")
+            alert.beginSheetModal(for: sender) { response in
+                if response == .alertFirstButtonReturn {
+                    UserDefaults.standard.set(true, forKey: "explainedReminderClose")
+                    hide()
+                }
+            }
+        }
+        return false
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !reminders.keepsRunning }
 }

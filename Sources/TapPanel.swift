@@ -27,19 +27,15 @@ final class TapPanel: NSView {
 
     init(settings: TapSettings) {
         super.init(frame: .zero)
-        let heading = NSTextField(labelWithString: "Bongo Tap")
-        heading.font = .systemFont(ofSize: 28, weight: .bold)
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版"
-        let badge = NSTextField(labelWithString: version)
-        badge.textColor = .secondaryLabelColor
-        let title = row([heading, badge])
+        let heading = NSTextField(labelWithString: "手动敲击")
+        heading.font = .systemFont(ofSize: 23, weight: .semibold)
         modeHint.widthAnchor.constraint(equalToConstant: 644).isActive = true
         modeHint.textColor = .secondaryLabelColor
         tapMode.addItems(withTitles: TapMode.allCases.map(\.title))
         tapMode.target = self
         tapMode.action = #selector(tapModeChanged)
         permission.font = .systemFont(ofSize: 12, weight: .medium)
-        countLabel.font = .monospacedDigitSystemFont(ofSize: 54, weight: .semibold)
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 44, weight: .semibold)
         countLabel.textColor = .systemTeal
         detail.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         detail.textColor = .secondaryLabelColor
@@ -61,7 +57,7 @@ final class TapPanel: NSView {
         startButton.bezelColor = .systemTeal
         for button in [startButton, pauseButton, stopButton] { button.controlSize = .large }
         let stack = NSStackView(views: [
-            title, row([label("运行方式", width: 72), tapMode]), modeHint,
+            heading, row([label("运行方式", width: 72), tapMode]), modeHint,
             row([permission, authorizeButton, permissionHelpButton]), separator(),
             row([countLabel, label("次已发送")]), detail, receiver, status,
             row([startButton, pauseButton, stopButton]), separator(),
@@ -74,11 +70,11 @@ final class TapPanel: NSView {
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 12
+        stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 26),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 24),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28)
         ])

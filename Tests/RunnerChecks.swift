@@ -204,6 +204,7 @@ enum RunnerChecks {
         settings.intervalMS = 40; settings.jitterMS = 50
         precondition(!invalid.runner.start(settings) && invalid.keyboard.down == 0)
         BackgroundChecks.run()
+        ReminderChecks.run()
         print("PASS: permission transitions, lifecycle checks and 10,000 timing samples; no real keys.")
     }
 }
