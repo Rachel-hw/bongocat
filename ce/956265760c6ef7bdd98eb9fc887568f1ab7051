@@ -1,0 +1,49 @@
+Sources/KeyboardOutput.swift
+  s_8b84d8a3e72784::t_19bb2d2c565581 60
+Experiments/BackgroundProbe/LabDelegate.swift
+  s_8b84d8a3e72784::t_36f64321935046 99
+Resources/安装与使用.txt
+  s_8b84d8a3e72784::t_19bb2d2c565581 40
+  s_8b84d8a3e72784::t_78c81c06591a4c 39
+Experiments/BackgroundProbe/ProbeTransport.swift
+  s_8b84d8a3e72784::t_36f64321935046 5-8,12-13,15-17,20-25,27-29,34-35,55,57,59,61-70
+  s_8b84d8a3e72784::t_4f2178dda3fc1b 56
+scripts/build-background-probe.sh
+  s_8b84d8a3e72784::t_36f64321935046 9-10
+README.md
+  s_8b84d8a3e72784::t_d521fcc63c893d 47
+  s_8b84d8a3e72784::t_19bb2d2c565581 77-78,80,82
+  s_8b84d8a3e72784::t_d03b2805c35871 79
+  s_8b84d8a3e72784::t_78c81c06591a4c 81
+Experiments/BackgroundProbe/README.md
+  s_8b84d8a3e72784::t_6d03e83d8a0bb3 29
+  s_8b84d8a3e72784::t_773b1211e61d40 3,16,25-28
+  s_8b84d8a3e72784::t_db1eed83e4fe8a 30
+  s_8b84d8a3e72784::t_57b778d20d5694 31
+Experiments/BackgroundProbe/ProbeChecks.swift
+  s_8b84d8a3e72784::t_9413c417f574ec 8-9,21,28,34-35,45-50,52-56,58-69
+  s_8b84d8a3e72784::t_4f2178dda3fc1b 16-17,51,57
+Sources/BackgroundEventFilter.swift
+  s_8b84d8a3e72784::t_d26ec664b1f25f 9-11,33
+CHANGELOG.md
+  s_8b84d8a3e72784::t_19bb2d2c565581 5,7
+  s_8b84d8a3e72784::t_d03b2805c35871 6
+Sources/TapRunner.swift
+  s_8b84d8a3e72784::t_19bb2d2c565581 173-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "ce956265760c6ef7bdd98eb9fc887568f1ab7051",
+  "prompts": {},
+  "sessions": {
+    "s_8b84d8a3e72784": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0ed22-e61a-7aa1-be46-6666153c521a",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "huangwei <huangwei501@xiaohongshu.com>"
+    }
+  }
+}
