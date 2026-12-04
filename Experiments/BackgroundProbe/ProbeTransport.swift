@@ -2,61 +2,37 @@ import AppKit
 import CoreGraphics
 
 final class ProbeTransport: ProbeOutput {
-    static let key: CGKeyCode = 0x5A // kVK_F20, not a Unicode character code.
-    private(set) var tag: Int64 = 0
-    private(set) var receivedDown = 0
-    private(set) var receivedUp = 0
+    static let key = BackgroundEventFilter.key
+    private let filter = BackgroundEventFilter()
+    private var foregroundReceipts = KeyboardReceipts()
+    private var tag: Int64 = 0
     private var mode: ProbeMode = .foreground
-    private var tap: CFMachPort?
-    private var runSource: CFRunLoopSource?
     private var pendingUp: CGEvent?
-    private var failed = false
-    var healthy: Bool { !failed && (mode == .foreground || tap.map(CGEvent.tapIsEnabled) == true) }
 
-    static func matches(_ event: CGEvent, tag: Int64) -> Bool {
-        tag != 0 && [.keyDown, .keyUp].contains(event.type)
-            && event.getIntegerValueField(.eventSourceUserData) == tag
-            && event.getIntegerValueField(.keyboardEventKeycode) == Int64(key)
+    private var receipts: KeyboardReceipts {
+        mode == .foreground ? foregroundReceipts : filter.receipts
     }
+    var receivedDown: Int { receipts.down }
+    var receivedUp: Int { receipts.up }
+    var healthy: Bool { tag != 0 && (mode == .foreground || filter.isHealthy) }
 
     func prepare(_ mode: ProbeMode) -> Bool {
-        close()
-        self.mode = mode; failed = false; receivedDown = 0; receivedUp = 0
-        tag = 0x424F4E4700000000 | Int64(UInt32.random(in: 1...UInt32.max))
-        guard mode == .background else { return true }
-        let mask = (CGEventMask(1) << CGEventType.keyDown.rawValue) | (CGEventMask(1) << CGEventType.keyUp.rawValue)
-        // The game's HID observer runs before this session filter. Only our
-        // per-run tag AND F20 are consumed; all physical input is passed on.
-        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                               eventsOfInterest: mask, callback: { _, type, event, context in
-            guard let context else { return Unmanaged.passUnretained(event) }
-            let owner = Unmanaged<ProbeTransport>.fromOpaque(context).takeUnretainedValue()
-            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                owner.failed = true
-                return Unmanaged.passUnretained(event)
-            }
-            if owner.consume(event) { return nil }
-            return Unmanaged.passUnretained(event)
-        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else { return false }
-        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else { close(); return false }
-        runSource = source
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
-        return healthy
-    }
+        guard pendingUp == nil else { return false }
+        self.mode = mode
+        if mode == .background {
+            tag = filter.open(resetting: true) ? filter.tag : 0
+            return tag != 0
+        }
 
-    private func consume(_ event: CGEvent) -> Bool {
-        guard Self.matches(event, tag: tag) else { return false }
-        if event.type == .keyDown { receivedDown += 1 } else { receivedUp += 1 }
+        filter.close()
+        foregroundReceipts = KeyboardReceipts()
+        tag = 0x424F4E4700000000 | Int64(UInt32.random(in: 1...UInt32.max))
         return true
     }
 
     func receiveLocal(_ event: NSEvent) -> NSEvent? {
-        guard let cg = event.cgEvent, Self.matches(cg, tag: tag) else { return event }
-        if mode == .foreground { _ = consume(cg) }
-        // Background delivery here means the filter leaked; do not credit it.
-        return nil
+        guard let cg = event.cgEvent else { return event }
+        return foregroundReceipts.consumeLocal(cg, mode: mode, tag: tag) ? nil : event
     }
 
     func press() -> Bool {
@@ -76,11 +52,20 @@ final class ProbeTransport: ProbeOutput {
     func release() { pendingUp?.post(tap: .cghidEventTap); pendingUp = nil }
 
     func close() {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
-        if let runSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), runSource, .commonModes) }
-        if let tap { CFMachPortInvalidate(tap) }
-        tap = nil; runSource = nil
+        filter.close()
+        // Keep the totals for the report, but ignore late deliveries from this run.
+        tag = 0
     }
+}
 
-    deinit { close() }
+extension KeyboardReceipts {
+    /// The local monitor swallows this run's F20 in either mode. A background
+    /// event reaching the window is a leak; only the filter can acknowledge it.
+    mutating func consumeLocal(_ event: CGEvent, mode: ProbeMode, tag: Int64) -> Bool {
+        guard BackgroundEventFilter.matches(event, tag: tag) else { return false }
+        if mode == .foreground {
+            if event.type == .keyDown { down += 1 } else { up += 1 }
+        }
+        return true
+    }
 }

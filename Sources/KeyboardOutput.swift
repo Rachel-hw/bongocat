@@ -57,6 +57,6 @@ final class QuartzKeyboard: KeyboardOutput {
         pendingRelease = nil
     }
 
-    // The runner drains matching key-up before closing the Session filter.
+    // The runner drains the matching key-up before closing the filter.
     func close() { filter.close() }
 }

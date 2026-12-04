@@ -96,7 +96,7 @@ final class LabDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let granted = AccessibilityPermission.isGranted()
         permission.stringValue = granted ? "● 验证应用已获辅助功能授权" : "● 请单独授权 Bongo Tap Lab"
         permission.textColor = granted ? .systemTeal : .systemOrange
-        let receiver = session.mode == .foreground ? "本窗口接收" : "Session 拦截"
+        let receiver = session.mode == .foreground ? "本窗口接收" : "后台过滤器拦截"
         counts.stringValue = "发送 \(session.sent) / 100    松开 \(session.released)\n\(receiver)：按下 \(session.receivedDown) / 松开 \(session.receivedUp)"
         status.stringValue = (session.phase == .countdown ? "\(session.remainingCountdown) 秒后开始。" : "") + session.message
         starts.forEach { $0.isEnabled = !session.busy && granted }

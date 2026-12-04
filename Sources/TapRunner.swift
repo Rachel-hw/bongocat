@@ -170,8 +170,8 @@ final class TapRunner {
     private func press() {
         checkSafety()
         guard isActive else { return }
-        // Background F20 is filtered before foreground shortcut handling, so
-        // normal Shift/Command typing must not pause a background session.
+        // The background filter matches only our tagged F20. The user's
+        // Shift/Command typing can continue during a background session.
         if settings.tapMode == .foreground && !environment.modifiersClear() {
             pause("已暂停：请松开修饰键后继续。"); return
         }

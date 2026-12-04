@@ -6,9 +6,9 @@ struct KeyboardReceipts: Equatable {
     var up = 0
 }
 
-/// The game's HID observer sees each F20 before this Session filter. Consume
-/// only this run's tagged F20; physical keys and other applications' events pass
-/// through unchanged. The callback does no UI work, logging, or file access.
+/// Bongo Cat observes key-downs at the session tap. Consume this run's F20
+/// at the next stage, after session observers but before foreground delivery.
+/// Filtering by both tag and key leaves physical input untouched.
 final class BackgroundEventFilter {
     static let key: CGKeyCode = 0x5A // kVK_F20
     private(set) var tag: Int64 = 0
@@ -30,7 +30,7 @@ final class BackgroundEventFilter {
         failed = false
         tag = 0x424F4E4700000000 | Int64(UInt32.random(in: 1...UInt32.max))
         let mask = (CGEventMask(1) << CGEventType.keyDown.rawValue) | (CGEventMask(1) << CGEventType.keyUp.rawValue)
-        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+        tap = CGEvent.tapCreate(tap: .cgAnnotatedSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                eventsOfInterest: mask, callback: { _, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }
             let owner = Unmanaged<BackgroundEventFilter>.fromOpaque(context).takeUnretainedValue()

@@ -6,7 +6,8 @@ mkdir -p "$probe_dir" "$project_dir/build/module-cache"
 xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" \
   -module-cache-path "$project_dir/build/module-cache" \
   -framework AppKit -framework CoreGraphics -framework ApplicationServices \
-  "$project_dir"/Experiments/BackgroundProbe/*.swift "$project_dir/Sources/AccessibilityPermission.swift" \
+  "$project_dir"/Experiments/BackgroundProbe/*.swift \
+  "$project_dir/Sources/AccessibilityPermission.swift" "$project_dir/Sources/BackgroundEventFilter.swift" \
   -o "$probe_dir/Probe"
 "$probe_dir/Probe" --self-test
 python3 - "$probe_dir" <<'PY'
